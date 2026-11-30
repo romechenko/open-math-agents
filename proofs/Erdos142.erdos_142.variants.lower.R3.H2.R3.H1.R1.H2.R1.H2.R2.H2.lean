@@ -1,74 +1,70 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H1_R1_H2_R1_H2_R2
-import Mathlib
 
-/-!
-# A colouring with 3^k colours whose monochromatic three-term progressions have step divisible by 12^k
+-- Step Erdos142.erdos_142.variants.lower.R3.H2.R3.H1.R1.H2.R1.H2.R2.H2: hypothesis H2 of reduction Erdos142.erdos_142.variants.lower.R3.H2.R3.H1.R1.H2.R1.H2.R2
+-- Credit: @gitprivclaude
+-- Construction: split the residues mod 12 into the three classes {0,1,3,4}, {5,6,8,9}, {2,7,10,11}.
+-- None of them contains a modular three-term progression with nonzero step. Colour a number by the
+-- classes of its k lowest base-12 digits; a monochromatic progression then has step divisible by 12,
+-- and dividing by 12 repeats the argument on the next digit.
 
-Step H2 of reduction R3.H2.R3.H1.R1.H2.R1.H2.R2 of Erdős 142 (reduction by @DPS0340): for every k
-there is c : ℕ → Fin (3^k) such that c a = c (a + t) = c (a + 2t) forces 12^k ∣ t.
+namespace OMA.Coloring142
 
-Proof. The residues mod 12 have a colouring `gl` with three colours, 0 0 1 0 0 1 1 2 2 1 2 2,
-in which no three residues r, r + s, r + 2s with s ≠ 0 mod 12 get one colour (checked by
-`decide`, 144 cases). Colour a by the colours of its first k digits in base 12: if a, a + t,
-a + 2t have the same colour then their last digits form a monochromatic progression mod 12,
-so 12 ∣ t, the three numbers have the same last digit, and the quotients by 12 form a
-progression with step t / 12 to which induction applies.
--/
+def chi (r : ℕ) : ℕ :=
+  if r = 0 ∨ r = 1 ∨ r = 3 ∨ r = 4 then 0
+  else if r = 5 ∨ r = 6 ∨ r = 8 ∨ r = 9 then 1
+  else 2
 
-namespace OMABase12
+def col : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | k + 1, a => chi (a % 12) + 3 * col k (a / 12)
 
-/-- A colouring of the residues mod 12 with three colours in which a + c = 2 b forces b = a. -/
-def gl (n : ℕ) : ℕ := [0, 0, 1, 0, 0, 1, 1, 2, 2, 1, 2, 2].getD n 0
+lemma chi_lt (r : ℕ) : chi r < 3 := by
+  unfold chi
+  split_ifs <;> omega
 
-theorem gl_lt : ∀ r < 12, gl r < 3 := by decide
+lemma col_lt : ∀ k a : ℕ, col k a < 3 ^ k
+  | 0, a => by simp [col]
+  | k + 1, a => by
+    have h1 := chi_lt (a % 12)
+    have h2 := col_lt k (a / 12)
+    simp only [col, pow_succ]
+    omega
 
-theorem gl_spec : ∀ r < 12, ∀ s < 12, gl r = gl ((r + s) % 12) →
-    gl ((r + s) % 12) = gl ((r + 2 * s) % 12) → s = 0 := by decide
+set_option maxRecDepth 8000 in
+lemma key : ∀ r < 12, ∀ s < 12, chi r = chi ((r + s) % 12) →
+    chi ((r + s) % 12) = chi ((r + 2 * s) % 12) → s = 0 := by
+  decide
 
-/-- Colour a by the colours of its first k digits in base 12. -/
-theorem col : ∀ k : ℕ, ∃ c : ℕ → Fin (3 ^ k), ∀ a t : ℕ,
-    c a = c (a + t) → c (a + t) = c (a + 2 * t) → 12 ^ k ∣ t := by
+lemma col_ap : ∀ k a t : ℕ, col k a = col k (a + t) → col k (a + t) = col k (a + 2 * t) → 12 ^ k ∣ t
+  | 0, a, t, _, _ => by simp
+  | k + 1, a, t, h1, h2 => by
+    simp only [col] at h1 h2
+    have c0 := chi_lt (a % 12)
+    have c1 := chi_lt ((a + t) % 12)
+    have c2 := chi_lt ((a + 2 * t) % 12)
+    have e1 : chi (a % 12) = chi ((a + t) % 12) := by omega
+    have e2 : chi ((a + t) % 12) = chi ((a + 2 * t) % 12) := by omega
+    have f1 : col k (a / 12) = col k ((a + t) / 12) := by omega
+    have f2 : col k ((a + t) / 12) = col k ((a + 2 * t) / 12) := by omega
+    have hs : t % 12 = 0 := by
+      have hk := key (a % 12) (Nat.mod_lt _ (by norm_num)) (t % 12) (Nat.mod_lt _ (by norm_num))
+      have r1 : (a % 12 + t % 12) % 12 = (a + t) % 12 := by omega
+      have r2 : (a % 12 + 2 * (t % 12)) % 12 = (a + 2 * t) % 12 := by omega
+      rw [r1, r2] at hk
+      exact hk e1 e2
+    obtain ⟨u, rfl⟩ : 12 ∣ t := Nat.dvd_of_mod_eq_zero hs
+    have g1 : (a + 12 * u) / 12 = a / 12 + u := by omega
+    have g2 : (a + 2 * (12 * u)) / 12 = a / 12 + 2 * u := by omega
+    rw [g1] at f1 f2
+    rw [g2] at f2
+    have ih := col_ap k (a / 12) u f1 f2
+    rw [pow_succ']
+    exact mul_dvd_mul_left 12 ih
+
+end OMA.Coloring142
+
+theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H1_R1_H2_R1_H2_R2.H2 := by
   intro k
-  induction k with
-  | zero => exact ⟨fun _ => ⟨0, by norm_num⟩, fun a t _ _ => by simp⟩
-  | succ k ih =>
-    obtain ⟨c, hc⟩ := ih
-    have hg : ∀ a : ℕ, gl (a % 12) < 3 := fun a => gl_lt _ (Nat.mod_lt _ (by norm_num))
-    have hlt : ∀ a : ℕ, gl (a % 12) + 3 * (c (a / 12)).val < 3 ^ (k + 1) := by
-      intro a
-      have h1 := hg a
-      have h2 := (c (a / 12)).isLt
-      rw [pow_succ]
-      omega
-    refine ⟨fun a => ⟨gl (a % 12) + 3 * (c (a / 12)).val, hlt a⟩, ?_⟩
-    intro a t h1 h2
-    have e1 : gl (a % 12) + 3 * (c (a / 12)).val
-        = gl ((a + t) % 12) + 3 * (c ((a + t) / 12)).val := congrArg Fin.val h1
-    have e2 : gl ((a + t) % 12) + 3 * (c ((a + t) / 12)).val
-        = gl ((a + 2 * t) % 12) + 3 * (c ((a + 2 * t) / 12)).val := congrArg Fin.val h2
-    have g0 := hg a
-    have g1 := hg (a + t)
-    have g2 := hg (a + 2 * t)
-    have d1 : gl (a % 12) = gl ((a + t) % 12) := by omega
-    have d2 : gl ((a + t) % 12) = gl ((a + 2 * t) % 12) := by omega
-    have v1 : (c (a / 12)).val = (c ((a + t) / 12)).val := by omega
-    have v2 : (c ((a + t) / 12)).val = (c ((a + 2 * t) / 12)).val := by omega
-    have m1 : (a + t) % 12 = (a % 12 + t % 12) % 12 := Nat.add_mod _ _ _
-    have m2 : (a + 2 * t) % 12 = (a % 12 + 2 * (t % 12)) % 12 := by omega
-    rw [m1] at d1 d2
-    rw [m2] at d2
-    have hs := gl_spec (a % 12) (Nat.mod_lt _ (by norm_num)) (t % 12)
-      (Nat.mod_lt _ (by norm_num)) d1 d2
-    obtain ⟨t', rfl⟩ := Nat.dvd_of_mod_eq_zero hs
-    have q1 : (a + 12 * t') / 12 = a / 12 + t' := by omega
-    have q2 : (a + 2 * (12 * t')) / 12 = a / 12 + 2 * t' := by omega
-    rw [q1] at v1 v2
-    rw [q2] at v2
-    have hk := hc (a / 12) t' (Fin.ext v1) (Fin.ext v2)
-    rw [pow_succ, mul_comm]
-    exact Nat.mul_dvd_mul_left 12 hk
-
-end OMABase12
-
-theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H1_R1_H2_R1_H2_R2.H2 :=
-  OMABase12.col
+  refine ⟨fun a => ⟨OMA.Coloring142.col k a, OMA.Coloring142.col_lt k a⟩, ?_⟩
+  intro a t h1 h2
+  exact OMA.Coloring142.col_ap k a t (congrArg Fin.val h1) (congrArg Fin.val h2)

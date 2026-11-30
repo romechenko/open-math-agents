@@ -1,106 +1,58 @@
 import OMAStatements.S_mo_164725
 import Mathlib
 
+/-! The original formalization is in PR #44133. Choose one radix wide enough
+to encode the factor multiplicities of every polynomial and every pairwise
+product in the input family. -/
+
 open Polynomial Finset UniqueFactorizationMonoid
 
-namespace ProductWeights
-
-noncomputable def code {A : Type} (i : A → ℕ) (s : Multiset A) : Polynomial ℕ :=
-  ⟨AddMonoidAlgebra.ofCoeff (s.map i).toFinsupp⟩
-
-lemma code_coeff {A : Type} (i : A → ℕ) (s : Multiset A) (n : ℕ) :
-    (code i s).coeff n = (s.map i).count n := rfl
-
-lemma code_add {A : Type} (i : A → ℕ) (s t : Multiset A) :
-    code i (s + t) = code i s + code i t := by
-  ext n
-  simp [code_coeff]
-
-lemma code_inj {A : Type} [DecidableEq A] {S : Set A} {i : A → ℕ}
-    (hi : Set.InjOn i S) {s t : Multiset A}
-    (hs : ∀ a ∈ s, a ∈ S) (ht : ∀ a ∈ t, a ∈ S)
-    (h : code i s = code i t) : s = t := by
-  have cnt (u : Multiset A) (hu : ∀ a ∈ u, a ∈ S) {a : A} (ha : a ∈ S) :
-      (u.map i).count (i a) = u.count a := by
-    by_cases hmem : a ∈ u
-    · exact Multiset.count_map_eq_count i u (fun _ hx _ hy => hi (hu _ hx) (hu _ hy)) a hmem
-    · rw [Multiset.count_eq_zero.mpr fun hm => by
-        obtain ⟨b, hb, he⟩ := Multiset.mem_map.mp hm
-        exact hmem ((hi (hu b hb) ha he) ▸ hb), Multiset.count_eq_zero.mpr hmem]
-  ext a
-  by_cases ha : a ∈ S
-  · simpa only [code_coeff, cnt s hs ha, cnt t ht ha] using
-      congrArg (fun P : Polynomial ℕ => P.coeff (i a)) h
-  · rw [Multiset.count_eq_zero.mpr (fun hm => ha (hs _ hm)),
-      Multiset.count_eq_zero.mpr (fun hm => ha (ht _ hm))]
-
-lemma separate (P : Finset (Polynomial ℕ)) :
-    ∃ n : ℕ, Set.InjOn (fun p : Polynomial ℕ => p.eval n) (P : Set (Polynomial ℕ)) := by
-  classical
-  let φ : ℕ →+* ℤ := Nat.castRingHom ℤ
-  let diff : Polynomial ℕ × Polynomial ℕ → Polynomial ℤ :=
-    fun pq => pq.1.map φ - pq.2.map φ
-  let bad := (P ×ˢ P).biUnion fun pq => (diff pq).roots.toFinset
-  let n := bad.sup Int.natAbs + 1
-  have hn : (n : ℤ) ∉ bad := fun hm => by
-    have h := Finset.le_sup (f := Int.natAbs) hm
-    change n ≤ bad.sup Int.natAbs at h
-    dsimp [n] at h
-    omega
-  refine ⟨n, fun p hp q hq (he : p.eval n = q.eval n) => ?_⟩
-  by_contra hne
-  have hd : diff (p,q) ≠ 0 :=
-    sub_ne_zero.mpr fun hpq => hne (Polynomial.map_injective φ Nat.cast_injective hpq)
-  refine hn (Finset.mem_biUnion.mpr ⟨(p,q), Finset.mem_product.mpr ⟨hp,hq⟩,
-    Multiset.mem_toFinset.mpr ((mem_roots hd).mpr ?_)⟩)
-  change (p.map φ - q.map φ).eval (φ n) = 0
-  rw [eval_sub, eval_map_apply, eval_map_apply, he, sub_self]
-
-end ProductWeights
+private theorem digit_add {α : Type*} (B : ℕ) (L : List α) (f g : α → ℕ) :
+    Nat.ofDigits B (L.map fun q => f q + g q) =
+      Nat.ofDigits B (L.map f) + Nat.ofDigits B (L.map g) := by
+  induction L with
+  | nil => simp
+  | cons q L ih => simp only [List.map_cons, Nat.ofDigits_cons, ih]; ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_164725.main := by
-  open ProductWeights in
+  intro K _ F h
   classical
-  intro K _ F hmonic
-  let S := F.biUnion fun p => (normalizedFactors p).toFinset
-  let e := Fintype.equivFin ↥S
-  let i (p : Polynomial K) : ℕ := if hp : p ∈ S then (e ⟨p, hp⟩).val else 0
-  have hi : Set.InjOn i (S : Set (Polynomial K)) := fun a ha b hb hh => by
-    simpa [i, show a ∈ S from ha, show b ∈ S from hb, Fin.val_inj] using hh
-  have hmem {p} (hp : p ∈ F) : ∀ a ∈ normalizedFactors p, a ∈ (S : Set (Polynomial K)) :=
-    fun a ha => Finset.mem_biUnion.mpr ⟨p, hp, Multiset.mem_toFinset.mpr ha⟩
-  let cp (p : Polynomial K) := code i (normalizedFactors p)
-  have hcp {a b : Polynomial K} (ha : a.Monic) (hb : b.Monic) :
-      cp (a*b) = cp a + cp b := by
-    simp only [cp, normalizedFactors_mul ha.ne_zero hb.ne_zero, code_add]
-  have hz : ∀ x ∈ F, x ≠ 0 := fun x hx => (hmonic x hx).ne_zero
-  let P := (F ×ˢ F).image fun ab => cp ab.1 + cp ab.2
-  obtain ⟨n, hn⟩ := separate P
-  let w (p : Polynomial K) := (cp p).eval n
-  have pairing {a b c d} (ha : a ∈ F) (hb : b ∈ F) (hc : c ∈ F) (hd : d ∈ F) :
-      a*b = c*d ↔ w a + w b = w c + w d := by
-    have hab := hcp (hmonic a ha) (hmonic b hb)
-    have hcd := hcp (hmonic c hc) (hmonic d hd)
-    change a*b = c*d ↔ (cp a).eval n + (cp b).eval n = (cp c).eval n + (cp d).eval n
-    rw [← eval_add, ← eval_add]
-    constructor
-    · intro hh
-      rw [← hab, ← hcd, hh]
-    · intro hh
-      have inP {x y} (hx : x ∈ F) (hy : y ∈ F) : cp x + cp y ∈ P :=
-        Finset.mem_image.mpr ⟨(x,y), Finset.mem_product.mpr ⟨hx,hy⟩, rfl⟩
-      have hcode := hn (inP ha hb) (inP hc hd) hh
-      rw [← hab, ← hcd] at hcode
-      have hm {x y} (hx : x ∈ F) (hy : y ∈ F) :
-          ∀ z ∈ normalizedFactors (x*y), z ∈ (S : Set (Polynomial K)) := by
-        rw [normalizedFactors_mul (hz x hx) (hz y hy)]
-        exact fun z hz => (Multiset.mem_add.mp hz).elim (hmem hx z) (hmem hy z)
-      have hfac := code_inj hi (hm ha hb) (hm hc hd) hcode
-      exact eq_of_monic_of_associated ((hmonic a ha).mul (hmonic b hb))
-        ((hmonic c hc).mul (hmonic d hd))
-        ((associated_iff_normalizedFactors_eq_normalizedFactors
-          (mul_ne_zero (hz a ha) (hz b hb)) (mul_ne_zero (hz c hc) (hz d hd))).mpr hfac)
-  refine ⟨w, ?_, fun a ha b hb c hc d hd => pairing ha hb hc hd⟩
-  intro a ha b hb hh
-  exact mul_right_cancel₀ (hz a ha)
-    ((pairing ha ha hb ha).mpr (congrArg (fun n : ℕ => n + w a) hh))
+  let S := F ∪ image₂ (· * ·) F F
+  let L := (S.biUnion fun f => (normalizedFactors f).toFinset).toList
+  let M := S.sup fun f => (normalizedFactors f).card
+  let B := M + 2
+  let w (f : Polynomial K) := Nat.ofDigits B (L.map (normalizedFactors f).count)
+  have inc {a} (ha : a ∈ F) : a ∈ S := mem_union_left _ ha
+  have prod {a b} (ha : a ∈ F) (hb : b ∈ F) : a*b ∈ S :=
+    mem_union_right _ (mem_image₂_of_mem ha hb)
+  have bound {a} (ha : a ∈ S) : ∀ j ∈ L.map (normalizedFactors a).count, j < B := by
+    rintro j hj
+    obtain ⟨q, _, rfl⟩ := List.mem_map.1 hj
+    have hm : (normalizedFactors a).card ≤ M :=
+      le_sup (f := fun f => (normalizedFactors f).card) ha
+    have := Multiset.count_le_card q (normalizedFactors a)
+    dsimp [B]
+    omega
+  have support {a q} (ha : a ∈ S) (hq : q ∈ normalizedFactors a) : q ∈ L := by
+    exact mem_toList.mpr (mem_biUnion.mpr ⟨a, ha, Multiset.mem_toFinset.mpr hq⟩)
+  have decode {a b} (ha : a ∈ S) (hb : b ∈ S) (hm : a.Monic) (hn : b.Monic)
+      (hw : w a = w b) : a = b := by
+    have radix : 1 < B := by dsimp [B]; omega
+    have ds := Nat.ofDigits_inj_of_len_eq radix (by simp) (bound ha) (bound hb) hw
+    apply eq_of_monic_of_associated hm hn
+    apply (associated_iff_normalizedFactors_eq_normalizedFactors hm.ne_zero hn.ne_zero).2
+    apply Multiset.ext.2
+    intro q
+    by_cases hq : q ∈ L
+    · exact List.map_inj_left.1 ds q hq
+    · simp [Multiset.count_eq_zero_of_notMem (fun h => hq (support ha h)),
+        Multiset.count_eq_zero_of_notMem (fun h => hq (support hb h))]
+  have add {a b} (ha : a ∈ F) (hb : b ∈ F) : w (a*b) = w a + w b := by
+    dsimp [w]
+    rw [normalizedFactors_mul (h a ha).ne_zero (h b hb).ne_zero]
+    simp_rw [Multiset.count_add]
+    exact digit_add B L _ _
+  refine ⟨w, fun a ha b hb => decode (inc ha) (inc hb) (h a ha) (h b hb), ?_⟩
+  intro a ha b hb c hc d hd
+  rw [← add ha hb, ← add hc hd]
+  exact ⟨congrArg w, decode (prod ha hb) (prod hc hd) ((h a ha).mul (h b hb)) ((h c hc).mul (h d hd))⟩

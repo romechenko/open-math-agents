@@ -1,5 +1,7 @@
 import OMAStatements.S_oeis_a092305
 import Mathlib
+-- oeis-a092305: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 /-!
 Disproof of the A092305 conjecture. Proved unconditionally from the definitions:
@@ -378,29 +380,6 @@ theorem period_mod21 : IsPeriod 21 21 := by
 
 theorem a10_le_21 : a 10 ≤ 21 :=
   Nat.sInf_le ⟨by norm_num, show IsPeriod 21 21 from period_mod21⟩
-
-theorem period_sub {m t s : ℕ} (ht : IsPeriod m t) (hs : IsPeriod m s) (hst : s ≤ t) :
-    IsPeriod m (t - s) := by
-  obtain ⟨k₁, hk₁⟩ := ht
-  obtain ⟨k₂, hk₂⟩ := hs
-  refine ⟨max k₁ k₂, fun k hk => ?_⟩
-  have h1 := hk₂ (k + (t - s)) (by omega)
-  have h2 := hk₁ k (le_of_max_le_left hk)
-  rw [show k + (t - s) + s = k + t by omega] at h1
-  exact h1.symm.trans h2
-
-theorem a10_dvd_21 : a 10 ∣ 21 := by
-  have hne : {t : ℕ | 0 < t ∧ IsPeriod (2 * 10 + 1) t}.Nonempty :=
-    ⟨21, by norm_num, show IsPeriod 21 21 from period_mod21⟩
-  have mem := Nat.sInf_mem hne
-  change 0 < a 10 ∧ IsPeriod 21 (a 10) at mem
-  have hq := period_sub period_mod21 (period_mul mem.2 (21 / a 10)) (Nat.mul_div_le 21 (a 10))
-  rw [← Nat.mod_eq_sub_mul_div] at hq
-  apply Nat.dvd_of_mod_eq_zero
-  by_contra hc
-  have h1 : a 10 ≤ 21 % a 10 := Nat.sInf_le ⟨by omega, show IsPeriod 21 (21 % a 10) from hq⟩
-  have h2 := Nat.mod_lt 21 mem.1
-  omega
 
 theorem a10_ne_63 : a 10 ≠ 63 := by
   have := a10_le_21

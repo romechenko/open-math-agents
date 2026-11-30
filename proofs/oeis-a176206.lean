@@ -1,27 +1,28 @@
 import OMAStatements.S_oeis_a176206
 import Mathlib
+open Finset Nat Multiset
 
 namespace OMA.A176206Proof
 
 open OMA.S_oeis_a176206
 
 private lemma count_divisors_eq (m d : ℕ) (hm : m ≠ 0) :
-    (Nat.divisors m).val.count d = if d ∣ m then 1 else 0 := by
-  have hnd : (Nat.divisors m).val.Nodup := (Nat.divisors m).nodup
-  rw [Multiset.nodup_iff_count_le_one] at hnd
-  by_cases h : d ∈ (Nat.divisors m).val
-  · have h1 : d ∣ m := (Nat.mem_divisors.mp h).1
+    (divisors m).val.count d = if d ∣ m then 1 else 0 := by
+  have hnd : (divisors m).val.Nodup := (divisors m).nodup
+  rw [nodup_iff_count_le_one] at hnd
+  by_cases h : d ∈ (divisors m).val
+  · have h1 : d ∣ m := (mem_divisors.mp h).1
     have hle := hnd d
-    have hpos : 0 < (Nat.divisors m).val.count d := Multiset.count_pos.mpr h
+    have hpos : 0 < (divisors m).val.count d := count_pos.mpr h
     rw [if_pos h1]; omega
-  · have h1 : ¬ d ∣ m := fun hd => h (Nat.mem_divisors.mpr ⟨hd, hm⟩)
-    rw [if_neg h1, Multiset.count_eq_zero.mpr h]
+  · have h1 : ¬ d ∣ m := fun hd => h (mem_divisors.mpr ⟨hd, hm⟩)
+    rw [if_neg h1, count_eq_zero.mpr h]
 
 private lemma count_bind_eq {α β : Type*} [DecidableEq β] (s : Multiset α) (f : α → Multiset β)
     (b : β) : (s.bind f).count b = (s.map fun a => (f a).count b).sum := by
   induction s using Multiset.induction_on with
   | empty => simp
-  | cons a s ih => simp [Multiset.count_add, ih]
+  | cons a s ih => simp [count_add, ih]
 
 private lemma coe_flatMap {α β : Type*} (l : List α) (f : α → List β) :
     ((l.flatMap f : List β) : Multiset β) = (l : Multiset α).bind fun a => (f a : Multiset β) := by
@@ -37,67 +38,67 @@ private lemma count_rowDivisors (n d : ℕ) :
   have hcoe : (((List.range n).flatMap fun k =>
         List.replicate (Fintype.card (Nat.Partition k)) (n - k)) : Multiset ℕ) =
       (Finset.range n).val.bind fun k =>
-        Multiset.replicate (Fintype.card (Nat.Partition k)) (n - k) := by
+        replicate (Fintype.card (Nat.Partition k)) (n - k) := by
     rw [coe_flatMap]
     rfl
   rw [hcoe, Multiset.map_bind, Multiset.sum_bind]
-  change ∑ k ∈ Finset.range n,
-      ((Multiset.replicate (Fintype.card (Nat.Partition k)) (n - k)).map
-        fun m => (Nat.divisors m).val.count d).sum = _
-  refine Finset.sum_congr rfl fun k hk => ?_
+  change ∑ k ∈ range n,
+      ((replicate (Fintype.card (Nat.Partition k)) (n - k)).map
+        fun m => (divisors m).val.count d).sum = _
+  refine sum_congr rfl fun k hk => ?_
   have hnk : n - k ≠ 0 := by
     have := Finset.mem_range.mp hk
     omega
-  rw [Multiset.map_replicate, Multiset.sum_replicate, smul_eq_mul, count_divisors_eq _ _ hnk]
+  rw [map_replicate, sum_replicate, smul_eq_mul, count_divisors_eq _ _ hnk]
   split_ifs <;> simp
 
 private lemma count_le_div {n d : ℕ} (hd : 0 < d) (P : Nat.Partition n) :
     P.parts.count d ≤ n / d := by
-  have hle : Multiset.replicate (P.parts.count d) d ≤ P.parts :=
-    Multiset.le_iff_count.mpr fun x => by
+  have hle : replicate (P.parts.count d) d ≤ P.parts :=
+    le_iff_count.mpr fun x => by
       by_cases hx : x = d
       · subst hx; simp
-      · simp [Multiset.count_replicate, Ne.symm hx]
+      · simp [count_replicate, Ne.symm hx]
   obtain ⟨t, ht⟩ := Multiset.le_iff_exists_add.mp hle
-  have hsum : (Multiset.replicate (P.parts.count d) d).sum ≤ P.parts.sum := by
-    have h1 := congrArg Multiset.sum ht
-    rw [Multiset.sum_add] at h1
+  have hsum : (replicate (P.parts.count d) d).sum ≤ P.parts.sum := by
+    have h1 := congrArg sum ht
+    rw [sum_add] at h1
     omega
-  rw [Multiset.sum_replicate, smul_eq_mul, P.parts_sum] at hsum
-  exact (Nat.le_div_iff_mul_le hd).mpr hsum
+  rw [sum_replicate, smul_eq_mul, P.parts_sum] at hsum
+  exact (le_div_iff_mul_le hd).mpr hsum
 
 private def removeCopiesEquiv {n d j : ℕ} (hd : 0 < d) (hj : j * d ≤ n) :
     {P : Nat.Partition n // j ≤ P.parts.count d} ≃ Nat.Partition (n - j * d) where
   toFun P :=
-    { parts := P.1.parts - Multiset.replicate j d
+    { parts := P.1.parts - replicate j d
       parts_pos := fun {i} hi => P.1.parts_pos (Multiset.mem_of_le (Multiset.sub_le_self _ _) hi)
       parts_sum := by
-        have hle : Multiset.replicate j d ≤ P.1.parts :=
-          Multiset.le_iff_count.mpr fun x => by
+        have hle : replicate j d ≤ P.1.parts :=
+          le_iff_count.mpr fun x => by
             by_cases hx : x = d
             · subst hx; simpa using P.2
-            · simp [Multiset.count_replicate, Ne.symm hx]
+            · simp [count_replicate, Ne.symm hx]
         have hadd := congrArg Multiset.sum (Multiset.sub_add_cancel hle)
-        rw [Multiset.sum_add, Multiset.sum_replicate, smul_eq_mul, P.1.parts_sum] at hadd
+        rw [sum_add, sum_replicate, smul_eq_mul, P.1.parts_sum] at hadd
         omega }
   invFun Q :=
-    ⟨{ parts := Q.parts + Multiset.replicate j d
+    ⟨{ parts := Q.parts + replicate j d
        parts_pos := fun {i} hi => by
-         rcases Multiset.mem_add.mp hi with h1 | h2
+         rcases mem_add.mp hi with h1 | h2
          · exact Q.parts_pos h1
-         · rw [Multiset.eq_of_mem_replicate h2]; exact hd
+         · rw [eq_of_mem_replicate h2]; exact hd
        parts_sum := by
-         rw [Multiset.sum_add, Q.parts_sum, Multiset.sum_replicate, smul_eq_mul]
+         rw [sum_add, Q.parts_sum, sum_replicate, smul_eq_mul]
          omega },
      by simp [Multiset.count_add]⟩
   left_inv P := by
     ext1
     apply Nat.Partition.ext
-    have hle : Multiset.replicate j d ≤ P.1.parts :=
-      Multiset.le_iff_count.mpr fun x => by
+    have hle : replicate j d ≤ P.1.parts :=
+      le_iff_count.mpr fun x => by
         by_cases hx : x = d
         · subst hx; simpa using P.2
-        · simp [Multiset.count_replicate, Ne.symm hx]
+        · simp [count_replicate, Ne.symm hx]
     exact Multiset.sub_add_cancel hle
   right_inv Q := by
     apply Nat.Partition.ext
@@ -113,7 +114,7 @@ private lemma count_allPartitionParts (n d : ℕ) (hd : 0 < d) :
       P.parts.count d = ∑ j ∈ Finset.Icc 1 (n / d), if j ≤ P.parts.count d then 1 else 0 := by
     intro P
     have hbd := count_le_div hd P
-    rw [Finset.sum_boole, Nat.cast_id]
+    rw [sum_boole, cast_id]
     have hfilt : (Finset.Icc 1 (n / d)).filter (fun j => j ≤ P.parts.count d) =
         Finset.Icc 1 (P.parts.count d) := by
       ext j
@@ -122,12 +123,12 @@ private lemma count_allPartitionParts (n d : ℕ) (hd : 0 < d) :
     rw [hfilt, Nat.card_Icc]
     omega
   trans ∑ P : Nat.Partition n, ∑ j ∈ Finset.Icc 1 (n / d), if j ≤ P.parts.count d then 1 else 0
-  · exact Finset.sum_congr rfl fun P _ => hstep P
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun j hj => ?_
-  have hjd : j * d ≤ n := (Nat.le_div_iff_mul_le hd).mp (Finset.mem_Icc.mp hj).2
-  rw [Finset.sum_boole, Nat.cast_id]
-  have hcard : ((Finset.univ : Finset (Nat.Partition n)).filter
+  · exact sum_congr rfl fun P _ => hstep P
+  rw [sum_comm]
+  refine sum_congr rfl fun j hj => ?_
+  have hjd : j * d ≤ n := (le_div_iff_mul_le hd).mp (mem_Icc.mp hj).2
+  rw [sum_boole, cast_id]
+  have hcard : ((univ : Finset (Nat.Partition n)).filter
       fun P => j ≤ P.parts.count d).card =
       Fintype.card {P : Nat.Partition n // j ≤ P.parts.count d} := by
     rw [Fintype.card_subtype]
@@ -153,25 +154,25 @@ theorem solve : ∀ n : ℕ, 1 ≤ n → rowDivisors n = allPartitionParts n := 
       refine Finset.sum_eq_zero fun P _ => ?_
       exact Multiset.count_eq_zero.mpr fun h0 => Nat.lt_irrefl 0 (P.parts_pos h0)
     rw [h1, h2]
-  · have hdpos : 0 < d := Nat.pos_of_ne_zero hd
+  · have hdpos : 0 < d := pos_of_ne_zero hd
     rw [count_rowDivisors, count_allPartitionParts n d hdpos]
-    rw [← Finset.sum_filter]
+    rw [← sum_filter]
     symm
-    refine Finset.sum_bij (fun j _ => n - j * d) ?_ ?_ ?_ ?_
+    refine sum_bij (fun j _ => n - j * d) ?_ ?_ ?_ ?_
     · intro j hj
-      have hj1 := (Finset.mem_Icc.mp hj).1
-      have hjd : j * d ≤ n := (Nat.le_div_iff_mul_le hdpos).mp (Finset.mem_Icc.mp hj).2
-      have hjdp : 0 < j * d := Nat.mul_pos (by omega) hdpos
-      refine Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega), ?_⟩
+      have hj1 := (mem_Icc.mp hj).1
+      have hjd : j * d ≤ n := (le_div_iff_mul_le hdpos).mp (mem_Icc.mp hj).2
+      have hjdp : 0 < j * d := mul_pos (by omega) hdpos
+      refine mem_filter.mpr ⟨mem_range.mpr (by omega), ?_⟩
       rw [Nat.sub_sub_self hjd]
       exact dvd_mul_left d j
     · intro j1 hj1 j2 hj2 h
-      have h1 : j1 * d ≤ n := (Nat.le_div_iff_mul_le hdpos).mp (Finset.mem_Icc.mp hj1).2
-      have h2 : j2 * d ≤ n := (Nat.le_div_iff_mul_le hdpos).mp (Finset.mem_Icc.mp hj2).2
+      have h1 : j1 * d ≤ n := (le_div_iff_mul_le hdpos).mp (mem_Icc.mp hj1).2
+      have h2 : j2 * d ≤ n := (le_div_iff_mul_le hdpos).mp (mem_Icc.mp hj2).2
       have hmul : j1 * d = j2 * d := by omega
-      exact Nat.eq_of_mul_eq_mul_right hdpos hmul
+      exact eq_of_mul_eq_mul_right hdpos hmul
     · intro k hk
-      rcases Finset.mem_filter.mp hk with ⟨hkr, hdvd⟩
+      rcases mem_filter.mp hk with ⟨hkr, hdvd⟩
       have hkn : k < n := Finset.mem_range.mp hkr
       obtain ⟨j, hj⟩ := hdvd
       have hjpos : 1 ≤ j := by

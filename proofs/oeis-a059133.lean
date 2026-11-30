@@ -1,6 +1,8 @@
 import OMAStatements.S_oeis_a059133
 import Mathlib
 
+open PowerSeries
+
 namespace OMA.P059133
 open OMA.S_oeis_a059133
 
@@ -73,24 +75,24 @@ lemma rec3 (n : ℕ) (hn : 2 < n) :
   push_cast
   ring
 
-lemma gf : ((PowerSeries.X - 1) ^ 2 * (2 * PowerSeries.X - 1) *
-      PowerSeries.mk (fun n => (a n : ℤ)) : PowerSeries ℤ) = -2 * (PowerSeries.X + 2) := by
-  have e1 : ((PowerSeries.X - 1) ^ 2 * (2 * PowerSeries.X - 1) *
-      PowerSeries.mk (fun n => (a n : ℤ)) : PowerSeries ℤ) =
-      PowerSeries.C 2 * (PowerSeries.X ^ 3 * PowerSeries.mk (fun n => (a n : ℤ))) -
-        PowerSeries.C 5 * (PowerSeries.X ^ 2 * PowerSeries.mk (fun n => (a n : ℤ))) +
-        PowerSeries.C 4 * (PowerSeries.X ^ 1 * PowerSeries.mk (fun n => (a n : ℤ))) -
-        PowerSeries.mk (fun n => (a n : ℤ)) := by
+lemma gf : ((X - 1) ^ 2 * (2 * X - 1) *
+      mk (fun n => (a n : ℤ)) : PowerSeries ℤ) = -2 * (X + 2) := by
+  have e1 : ((X - 1) ^ 2 * (2 * X - 1) *
+      mk (fun n => (a n : ℤ)) : PowerSeries ℤ) =
+      C 2 * (X ^ 3 * mk (fun n => (a n : ℤ))) -
+        C 5 * (X ^ 2 * mk (fun n => (a n : ℤ))) +
+        C 4 * (X ^ 1 * mk (fun n => (a n : ℤ))) -
+        mk (fun n => (a n : ℤ)) := by
     simp only [map_ofNat]
     ring
-  have e2 : (-2 * (PowerSeries.X + 2) : PowerSeries ℤ) =
-      -(PowerSeries.C 2 * PowerSeries.X ^ 1) - PowerSeries.C 4 := by
+  have e2 : (-2 * (X + 2) : PowerSeries ℤ) =
+      -(C 2 * X ^ 1) - C 4 := by
     simp only [map_ofNat]
     ring
   rw [e1, e2]
   ext n
-  simp only [map_sub, map_add, map_neg, PowerSeries.coeff_C_mul, PowerSeries.coeff_X_pow_mul',
-    PowerSeries.coeff_C, PowerSeries.coeff_X_pow, PowerSeries.coeff_mk]
+  simp only [map_sub, map_add, map_neg, coeff_C_mul, coeff_X_pow_mul',
+    coeff_C, coeff_X_pow, coeff_mk]
   rcases n with _ | _ | _ | n
   · simp [a_int]
   · simp [a_int]

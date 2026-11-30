@@ -1,5 +1,7 @@
 import OMAReductions.R_HardyLittlewood_first_hardy_littlewood_conjecture_R2_H2_R2
 import Mathlib
+-- HardyLittlewood.first_hardy_littlewood_conjecture.R2.H2.R2.H1: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 -- Step: HardyLittlewood.first_hardy_littlewood_conjecture.R2.H2.R2.H1
 -- Credit: @hoodbroskillson
@@ -151,14 +153,6 @@ theorem RI_add {f g : ℂ → ℂ} {x0 x1 y0 y1 : ℝ} (hf : RIable f x0 x1 y0 y
   unfold RI
   rw [intervalIntegral.integral_add hf.1 hg.1, intervalIntegral.integral_add hf.2.1 hg.2.1,
     intervalIntegral.integral_add hf.2.2.1 hg.2.2.1, intervalIntegral.integral_add hf.2.2.2 hg.2.2.2]
-  ring
-
-theorem RI_sub {f g : ℂ → ℂ} {x0 x1 y0 y1 : ℝ} (hf : RIable f x0 x1 y0 y1)
-    (hg : RIable g x0 x1 y0 y1) :
-    RI (fun z => f z - g z) x0 x1 y0 y1 = RI f x0 x1 y0 y1 - RI g x0 x1 y0 y1 := by
-  unfold RI
-  rw [intervalIntegral.integral_sub hf.1 hg.1, intervalIntegral.integral_sub hf.2.1 hg.2.1,
-    intervalIntegral.integral_sub hf.2.2.1 hg.2.2.1, intervalIntegral.integral_sub hf.2.2.2 hg.2.2.2]
   ring
 
 theorem RI_const_mul (k : ℂ) (f : ℂ → ℂ) (x0 x1 y0 y1 : ℝ) :
@@ -1121,76 +1115,6 @@ end application
 /-! ## The Prime Number Theorem -/
 
 section pnt
-
-theorem psiAP_one (x : ℝ) : psiAP (1 : ZMod 1) x = Chebyshev.psi x := by
-  rw [psiAP, Chebyshev.psi, Icc_one_eq_Ioc_zero]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  exact Set.indicator_of_mem (s := {n : ℕ | (n : ZMod 1) = 1}) (Subsingleton.elim _ _) _
-
-/-- `ψ(x) / x → 1`. -/
-theorem tendsto_psi_div : Tendsto (fun x => Chebyshev.psi x / x) atTop (𝓝 1) := by
-  have := tendsto_psiAP (q := 1) (1 : ZMod 1) isUnit_one
-  simpa [psiAP_one] using this
-
-/-- `θ(x) / x → 1`. -/
-theorem tendsto_theta_div : Tendsto (fun x => Chebyshev.theta x / x) atTop (𝓝 1) := by
-  obtain ⟨C, hC⟩ := Chebyshev.psi_sub_theta_le_mul_sqrt
-  have h0 : Tendsto (fun x => (Chebyshev.psi x - Chebyshev.theta x) / x) atTop (𝓝 0) := by
-    have hlim : Tendsto (fun x : ℝ => C / Real.sqrt x) atTop (𝓝 0) :=
-      tendsto_const_nhds.div_atTop Real.tendsto_sqrt_atTop
-    refine squeeze_zero' ?_ ?_ hlim
-    · filter_upwards [eventually_gt_atTop 0] with x hx
-      exact div_nonneg (sub_nonneg.mpr (Chebyshev.theta_le_psi x)) hx.le
-    · filter_upwards [eventually_gt_atTop 0] with x hx
-      have hs : 0 < Real.sqrt x := Real.sqrt_pos.mpr hx
-      have hsq : Real.sqrt x * Real.sqrt x = x := Real.mul_self_sqrt hx.le
-      calc (Chebyshev.psi x - Chebyshev.theta x) / x ≤ C * Real.sqrt x / x :=
-            div_le_div_of_nonneg_right (hC x) hx.le
-        _ = C / Real.sqrt x := by
-            rw [div_eq_div_iff hx.ne' hs.ne', mul_assoc, hsq]
-  have := tendsto_psi_div.sub h0
-  simp only [sub_zero] at this
-  refine this.congr fun x => ?_
-  ring
-
-/-- **Prime Number Theorem**: `π(x) / (x / log x) → 1`. -/
-theorem tendsto_primeCounting_div : Tendsto
-    (fun x : ℝ => (Nat.primeCounting ⌊x⌋₊ : ℝ) / (x / Real.log x)) atTop (𝓝 1) := by
-  obtain ⟨C, hC⟩ := Chebyshev.primeCounting_sub_theta_div_log_isBigO.bound
-  have hE : Tendsto (fun x => ((Nat.primeCounting ⌊x⌋₊ : ℝ) - Chebyshev.theta x / Real.log x) *
-      (Real.log x / x)) atTop (𝓝 0) := by
-    have hlim : Tendsto (fun x : ℝ => |C| / Real.log x) atTop (𝓝 0) :=
-      tendsto_const_nhds.div_atTop Real.tendsto_log_atTop
-    refine squeeze_zero_norm' ?_ hlim
-    filter_upwards [hC, eventually_gt_atTop 1] with x hx hx1
-    have hl : 0 < Real.log x := Real.log_pos hx1
-    have hx0 : 0 < x := by linarith
-    rw [norm_mul, Real.norm_eq_abs (Real.log x / x), abs_of_pos (by positivity)]
-    rw [Real.norm_eq_abs (x / Real.log x ^ 2), abs_of_pos (by positivity)] at hx
-    calc _ ≤ C * (x / Real.log x ^ 2) * (Real.log x / x) :=
-          mul_le_mul_of_nonneg_right hx (by positivity)
-      _ = C / Real.log x := by field_simp
-      _ ≤ |C| / Real.log x := div_le_div_of_nonneg_right (le_abs_self C) hl.le
-  have := tendsto_theta_div.add hE
-  simp only [add_zero] at this
-  refine this.congr' ?_
-  filter_upwards [eventually_gt_atTop 1] with x hx
-  have hl : 0 < Real.log x := Real.log_pos hx
-  have hx0 : 0 < x := by linarith
-  field_simp
-  ring
-
-/-- **Prime Number Theorem**, asymptotic-equivalence form: `π(x) ~ x / log x`. -/
-theorem primeCounting_isEquivalent : (fun x : ℝ => (Nat.primeCounting ⌊x⌋₊ : ℝ)) ~[atTop]
-    (fun x : ℝ => x / Real.log x) :=
-  isEquivalent_of_tendsto_one tendsto_primeCounting_div
-
-/-- **Prime Number Theorem** for natural numbers: `π(n) / (n / log n) → 1`. -/
-theorem tendsto_primeCounting_nat : Tendsto
-    (fun n : ℕ => (Nat.primeCounting n : ℝ) / ((n : ℝ) / Real.log n)) atTop (𝓝 1) := by
-  have := tendsto_primeCounting_div.comp tendsto_natCast_atTop_atTop
-  refine this.congr fun n => ?_
-  simp [Function.comp, Nat.floor_natCast]
 
 end pnt
 

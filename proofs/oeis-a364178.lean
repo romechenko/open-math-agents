@@ -1,5 +1,7 @@
 import OMAStatements.S_oeis_a364178
 import Mathlib
+-- oeis-a364178: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 /-
 Ported from: Mohamed Vadel Hadweni and Ahmedou Yahye Gleiguem Kheyri, bala-supercongruences,
@@ -291,32 +293,6 @@ theorem sum_inv_sq_half_zero (p k : ℕ) (hp : p.Prime) (hp5 : 5 ≤ p) (hk : 1 
     rw [two_mul]
     exact hV
   exact (h2unit.mul_right_eq_zero).mp h2
-
-/-- Lemma 3, integer form (milestone M2): if `w u` is an inverse of `u` modulo `p^k` for every
-`u ∈ U = {u ∈ [1, (p^k-1)/2] : p ∤ u}`, then `Σ_{u ∈ U} (w u)^2 ≡ 0 (mod p^k)`. -/
-theorem sum_inv_sq_half_modEq (p k : ℕ) (hp : p.Prime) (hp5 : 5 ≤ p) (hk : 1 ≤ k) (w : ℕ → ℤ)
-    (hw : ∀ u ∈ (Icc 1 ((p ^ k - 1) / 2)).filter (fun u => ¬ p ∣ u),
-      (u : ℤ) * w u ≡ 1 [ZMOD ((p ^ k : ℕ) : ℤ)]) :
-    (∑ u ∈ (Icc 1 ((p ^ k - 1) / 2)).filter (fun u => ¬ p ∣ u), (w u) ^ 2)
-      ≡ 0 [ZMOD ((p ^ k : ℕ) : ℤ)] := by
-  have : NeZero (p ^ k) := ⟨pow_ne_zero _ hp.ne_zero⟩
-  have hsame : ∀ u ∈ (Icc 1 ((p ^ k - 1) / 2)).filter (fun u => ¬ p ∣ u),
-      ((w u : ℤ) : ZMod (p ^ k)) ^ 2 = ((u : ZMod (p ^ k))⁻¹) ^ 2 := by
-    intro u hu
-    have h := (ZMod.intCast_eq_intCast_iff _ _ _).mpr (hw u hu)
-    push_cast at h
-    simp only [mem_filter, mem_Icc] at hu
-    have hcop : Nat.Coprime u (p ^ k) :=
-      Nat.Coprime.pow_right _ ((Nat.Prime.coprime_iff_not_dvd hp).mpr hu.2).symm
-    have hunit : IsUnit (u : ZMod (p ^ k)) := (ZMod.isUnit_iff_coprime u (p ^ k)).mpr hcop
-    have h1 : (u : ZMod (p ^ k)) * (u : ZMod (p ^ k))⁻¹ = 1 := ZMod.mul_inv_of_unit _ hunit
-    rw [hunit.mul_left_cancel (h.trans h1.symm)]
-  have hz := sum_inv_sq_half_zero p k hp hp5 hk
-  rw [← sum_congr rfl hsame] at hz
-  apply Int.modEq_zero_iff_dvd.mpr
-  apply (ZMod.intCast_zmod_eq_zero_iff_dvd _ _).mp
-  push_cast
-  exact hz
 
 end Bala
 
@@ -804,82 +780,6 @@ theorem filter_dvd_Icc (p n' q : ℕ) (hq : q < p) :
     · have : p * i ≤ p * n' := Nat.mul_le_mul_left p h2
       omega
 
-/-- The splitting lemma. -/
-theorem prod_split (p M' n n' : ℕ) (hp : Odd p) (hM' : M' = 2 * n' + 1) (hn : p * M' = 2 * n + 1)
-    (g : ℚ → ℚ) :
-    ∏ i ∈ Icc 1 n, g (((p * M' : ℕ) : ℚ) / (i : ℚ))
-      = (∏ u ∈ (Icc 1 n).filter (fun u => ¬ p ∣ u), g (((p * M' : ℕ) : ℚ) / (u : ℚ)))
-        * ∏ i ∈ Icc 1 n', g ((M' : ℚ) / (i : ℚ)) := by
-  obtain ⟨q, hq⟩ := hp
-  have hnn : n = p * n' + q := by
-    have : p * M' = 2 * (p * n' + q) + 1 := by
-      rw [hM', hq]
-      ring
-    omega
-  have hp0 : (p : ℚ) ≠ 0 := by
-    have : 0 < p := by omega
-    exact_mod_cast this.ne'
-  rw [← prod_filter_mul_prod_filter_not (Icc 1 n) (fun i => p ∣ i)]
-  conv_lhs => rw [mul_comm]
-  congr 1
-  rw [hnn, filter_dvd_Icc p n' q (by omega)]
-  have hinj : Set.InjOn (fun i => p * i) ↑(Icc 1 n') := by
-    intro x _ y _ hxy
-    simp only at hxy
-    exact Nat.eq_of_mul_eq_mul_left (by omega) hxy
-  rw [prod_image hinj]
-  apply prod_congr rfl
-  intro i _
-  congr 1
-  push_cast
-  rw [mul_div_mul_left _ _ hp0]
-
-/-- `∏_{i ∈ range n} (1 - (2n+1)/(i+1)) = (-1)^n C(2n, n)` -/
-theorem prod_one_sub_eq_choose (n : ℕ) :
-    ∏ i ∈ range n, (1 - ((2 * n + 1 : ℕ) : ℚ) / ((i : ℚ) + 1)) = (-1) ^ n * ((2 * n).choose n : ℚ) := by
-  have h1 : ∀ i ∈ range n,
-      (1 - ((2 * n + 1 : ℕ) : ℚ) / ((i : ℚ) + 1))
-        = (-1) * (((2 * n - i : ℕ) : ℚ) / ((i + 1 : ℕ) : ℚ)) := by
-    intro i hi
-    have hi' : i < n := mem_range.mp hi
-    rw [Nat.cast_sub (by omega)]
-    push_cast
-    have : (i : ℚ) + 1 ≠ 0 := by positivity
-    field_simp
-    ring
-  rw [prod_congr rfl h1, prod_mul_distrib, prod_const, card_range, prod_div_distrib,
-    ← Nat.cast_prod, ← Nat.cast_prod, ← Nat.descFactorial_eq_prod_range,
-    prod_range_add_one_eq_factorial, Nat.descFactorial_eq_factorial_mul_choose]
-  have hf : ((n.factorial : ℕ) : ℚ) ≠ 0 := by
-    exact_mod_cast (Nat.factorial_pos n).ne'
-  push_cast
-  field_simp
-  try ring
-
-/-- `∏_{i ∈ range n} (1 + (2n+1)/(i+1)) = C(3n+1, n)` -/
-theorem prod_one_add_eq_choose (n : ℕ) :
-    ∏ i ∈ range n, (1 + ((2 * n + 1 : ℕ) : ℚ) / ((i : ℚ) + 1)) = ((3 * n + 1).choose n : ℚ) := by
-  have h1 : ∀ i ∈ range n,
-      (1 + ((2 * n + 1 : ℕ) : ℚ) / ((i : ℚ) + 1))
-        = (((2 * n + 2 + i : ℕ) : ℚ) / ((i + 1 : ℕ) : ℚ)) := by
-    intro i _
-    push_cast
-    have : (i : ℚ) + 1 ≠ 0 := by positivity
-    field_simp
-    ring
-  rw [prod_congr rfl h1, prod_div_distrib, ← Nat.cast_prod, ← Nat.cast_prod,
-    ← Nat.ascFactorial_eq_prod_range, prod_range_add_one_eq_factorial]
-  have h2 : (2 * n + 2).ascFactorial n = n.factorial * (3 * n + 1).choose n := by
-    have := Nat.ascFactorial_eq_factorial_mul_choose (2 * n + 1) n
-    rw [show 2 * n + 1 + 1 = 2 * n + 2 by ring, show 2 * n + 1 + n = 3 * n + 1 by ring] at this
-    exact this
-  rw [h2]
-  have hf : ((n.factorial : ℕ) : ℚ) ≠ 0 := by
-    exact_mod_cast (Nat.factorial_pos n).ne'
-  push_cast
-  field_simp
-  try ring
-
 /-- products over `Icc 1 n` versus products over `range n` -/
 theorem prod_Icc_one_eq_prod_range {M : Type*} [CommMonoid M] (f : ℕ → M) (n : ℕ) :
     ∏ i ∈ Icc 1 n, f i = ∏ i ∈ range n, f (i + 1) := by
@@ -996,15 +896,6 @@ theorem card_filter_not_dvd_range_mul (p X : ℕ) (hp : 0 < p) :
   rw [filter_dvd_range_mul p X hp, card_image_of_injective _ hinj, card_range, card_range] at h
   omega
 
-theorem U_pos (p Y : ℕ) : 0 < U p Y := by
-  unfold U
-  apply prod_pos
-  intro k hk
-  simp only [mem_filter, mem_range] at hk
-  rcases Nat.eq_zero_or_pos k with rfl | h
-  · exact absurd (dvd_zero p) hk.2
-  · exact h
-
 end Bala
 
 end
@@ -1111,49 +1002,6 @@ theorem floor_ineq_vas (Q ρ : ℕ) (hQ : 0 < Q) (hρ : ρ < Q) :
   have hlt : 60 * ρ / Q < 60 := div_lt_of_lt 60 ρ Q (by norm_num) hQ hρ
   rw [h12, h10, h2, h3, h20, h6, h1]
   exact check_vas _ hlt
-
-/-- the floor inequality for A364175: `⌊3x⌋ + ⌊2x⌋ + [x ≥ 1/5] ≤ ⌊6x⌋` on `[0,1)` -/
-theorem floor_ineq_a (Q ρ : ℕ) (hQ : 0 < Q) (hρ : ρ < Q) :
-    3 * ρ / Q + 2 * ρ / Q + (if Q ≤ 5 * ρ then 1 else 0) ≤ 6 * ρ / Q := by
-  have h3 : 3 * ρ / Q = 30 * ρ / Q / 10 := by
-    have := div_scale 3 10 ρ Q (by norm_num)
-    rwa [show 3 * 10 = 30 by norm_num] at this
-  have h2 : 2 * ρ / Q = 30 * ρ / Q / 15 := by
-    have := div_scale 2 15 ρ Q (by norm_num)
-    rwa [show 2 * 15 = 30 by norm_num] at this
-  have h6 : 6 * ρ / Q = 30 * ρ / Q / 5 := by
-    have := div_scale 6 5 ρ Q (by norm_num)
-    rwa [show 6 * 5 = 30 by norm_num] at this
-  have hind : (Q ≤ 5 * ρ) ↔ 6 ≤ 30 * ρ / Q := by
-    rw [Nat.le_div_iff_mul_le hQ]
-    constructor <;> intro h <;> omega
-  have hlt : 30 * ρ / Q < 30 := div_lt_of_lt 30 ρ Q (by norm_num) hQ hρ
-  have hite : (if Q ≤ 5 * ρ then 1 else 0) = (if 6 ≤ 30 * ρ / Q then 1 else 0) := by
-    simp only [hind]
-  rw [h3, h2, h6, hite]
-  exact check_a _ hlt
-
-/-- the Landau inequality of the Vasyunin ratio `(18m)!(2m)!/((9m)!(6m)!(5m)!)` -/
-theorem floor_ineq_vas_a (Q ρ : ℕ) (hQ : 0 < Q) (hρ : ρ < Q) :
-    9 * ρ / Q + 6 * ρ / Q + 5 * ρ / Q ≤ 18 * ρ / Q + 2 * ρ / Q := by
-  have h9 : 9 * ρ / Q = 90 * ρ / Q / 10 := by
-    have := div_scale 9 10 ρ Q (by norm_num)
-    rwa [show 9 * 10 = 90 by norm_num] at this
-  have h6 : 6 * ρ / Q = 90 * ρ / Q / 15 := by
-    have := div_scale 6 15 ρ Q (by norm_num)
-    rwa [show 6 * 15 = 90 by norm_num] at this
-  have h5 : 5 * ρ / Q = 90 * ρ / Q / 18 := by
-    have := div_scale 5 18 ρ Q (by norm_num)
-    rwa [show 5 * 18 = 90 by norm_num] at this
-  have h18 : 18 * ρ / Q = 90 * ρ / Q / 5 := by
-    have := div_scale 18 5 ρ Q (by norm_num)
-    rwa [show 18 * 5 = 90 by norm_num] at this
-  have h2 : 2 * ρ / Q = 90 * ρ / Q / 45 := by
-    have := div_scale 2 45 ρ Q (by norm_num)
-    rwa [show 2 * 45 = 90 by norm_num] at this
-  have hlt : 90 * ρ / Q < 90 := div_lt_of_lt 90 ρ Q (by norm_num) hQ hρ
-  rw [h9, h6, h5, h18, h2]
-  exact check_vas_a _ hlt
 
 /-! ### Counting the solutions of `Q ∣ c + d j` -/
 
