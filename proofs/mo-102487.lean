@@ -10,13 +10,9 @@ private theorem convolution_iff_zero :
   intro G _ _ n a b ha hb
   have tend (v : G → ℂ) (hv : Summable fun x => ‖v x‖ ^ 2) :
       Tendsto v cofinite (𝓝 0) := by
-    apply Metric.tendsto_nhds.mpr
-    intro ε hε
-    filter_upwards [Metric.tendsto_nhds.mp hv.tendsto_cofinite_zero (ε ^ 2)
-      (pow_pos hε 2)] with x hx
-    rw [dist_zero_right, Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)] at hx
-    rw [dist_zero_right]
-    exact lt_of_pow_lt_pow_left₀ 2 hε.le hx
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    simpa [Function.comp_def, Real.sqrt_sq_eq_abs] using
+      (Real.continuous_sqrt.continuousAt (x := 0)).tendsto.comp hv.tendsto_cofinite_zero
   constructor
   · rintro ⟨f, hf⟩ x y
     have hlim : Tendsto (fun t : G => kernel a b (x + t) (y + t)) cofinite (𝓝 0) := by

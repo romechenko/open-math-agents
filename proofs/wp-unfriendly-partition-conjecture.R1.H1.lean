@@ -12,7 +12,8 @@ vertex's unfriendliness condition depends only on finitely many coordinates and 
 therefore closed; the finite intersection property yields a global unfriendly partition.
 -/
 
--- Credit: @qu1r0ra
+-- Credit: @qu1r0ra.
+-- Previous revision by @MMexicann.
 
 namespace OMA.UnfriendlyProof
 
@@ -46,22 +47,10 @@ private lemma cutScore_split {V : Type} [DecidableEq V] (G : SimpleGraph V) [Dec
       (∑ u ∈ S.erase v, ∑ w ∈ S.erase v, if G.Adj u w ∧ h u ≠ h w then 1 else 0) +
         2 * (∑ w ∈ S.erase v, if G.Adj v w ∧ h v ≠ h w then 1 else 0) := by
   unfold cutScore
-  rw [← Finset.sum_erase_add _ _ hv]
-  have h1 : (∑ u ∈ S.erase v, ∑ w ∈ S, if G.Adj u w ∧ h u ≠ h w then 1 else 0) =
-      (∑ u ∈ S.erase v, ∑ w ∈ S.erase v, if G.Adj u w ∧ h u ≠ h w then 1 else 0) +
-        (∑ u ∈ S.erase v, if G.Adj u v ∧ h u ≠ h v then 1 else 0) := by
-    rw [← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun u _ => ?_
-    rw [← Finset.sum_erase_add _ _ hv]
-  have h2 : (∑ w ∈ S, if G.Adj v w ∧ h v ≠ h w then 1 else 0) =
-      (∑ w ∈ S.erase v, if G.Adj v w ∧ h v ≠ h w then 1 else 0) := by
-    rw [← Finset.sum_erase_add _ _ hv]
-    simp
-  have h3 : (∑ u ∈ S.erase v, if G.Adj u v ∧ h u ≠ h v then 1 else 0) =
-      (∑ w ∈ S.erase v, if G.Adj v w ∧ h v ≠ h w then 1 else 0) := by
-    refine Finset.sum_congr rfl fun w _ => ?_
-    simp [G.adj_comm, ne_comm]
-  rw [h1, h2, h3]
+  rw [← sum_erase_add _ _ hv]
+  simp_rw [← sum_erase_add _ _ hv, sum_add_distrib]
+  have hne (w : V) : h w ≠ h v ↔ h v ≠ h w := ne_comm
+  simp only [G.adj_comm _ v, hne, G.irrefl, false_and, ite_false, add_zero]
   omega
 
 private lemma bool_not_ne_iff (a b : Bool) : (b ≠ !a) ↔ b = a := by
@@ -103,32 +92,20 @@ private lemma unfriendly_of_max_cutScore {V : Type} [DecidableEq V] (G : SimpleG
   unfold UnfriendlyAt
   omega
 
+private def extend {V : Type} [DecidableEq V] (S : Finset V)
+    (g : ↥S → Bool) (w : V) : Bool := if hw : w ∈ S then g ⟨w, hw⟩ else false
+
 private lemma exists_max_cutScore {V : Type} [DecidableEq V] (G : SimpleGraph V)
     [DecidableRel G.Adj] (S : Finset V) :
     ∃ f : V → Bool, ∀ f' : V → Bool, cutScore G S f' ≤ cutScore G S f := by
-  have hbdd : ∀ f' : V → Bool, cutScore G S f' ≤ S.card * S.card := by
-    intro f'
+  obtain ⟨g, _, hg⟩ := Finset.exists_max_image Finset.univ
+    (cutScore G S ∘ extend S) Finset.univ_nonempty
+  refine ⟨extend S g, fun f => ?_⟩
+  have hf : cutScore G S (extend S (fun x => f x)) = cutScore G S f := by
     unfold cutScore
-    calc
-      (∑ u ∈ S, ∑ w ∈ S, if G.Adj u w ∧ f' u ≠ f' w then 1 else 0)
-        ≤ ∑ _u ∈ S, ∑ _w ∈ S, 1 := by
-          refine Finset.sum_le_sum fun u _ => Finset.sum_le_sum fun w _ => ?_
-          split_ifs <;> omega
-      _ = S.card * S.card := by simp
-  let P : ℕ → Prop := fun k => ∃ f : V → Bool, cutScore G S f = k
-  letI : DecidablePred P := Classical.decPred P
-  let scores : Finset ℕ := (Finset.Iic (S.card * S.card)).filter P
-  have hne : scores.Nonempty := by
-    refine ⟨cutScore G S (fun _ => false), Finset.mem_filter.mpr ?_⟩
-    exact ⟨Finset.mem_Iic.mpr (hbdd _), ⟨fun _ => false, rfl⟩⟩
-  obtain ⟨m, hm⟩ := Finset.max_of_nonempty hne
-  have hm_mem : m ∈ scores := Finset.mem_of_max hm
-  obtain ⟨_, f, hf⟩ := Finset.mem_filter.mp hm_mem
-  refine ⟨f, fun f' => ?_⟩
-  rw [hf]
-  have hf'_mem : cutScore G S f' ∈ scores :=
-    Finset.mem_filter.mpr ⟨Finset.mem_Iic.mpr (hbdd f'), ⟨f', rfl⟩⟩
-  exact Finset.le_max_of_eq hf'_mem hm
+    exact sum_congr rfl fun u hu => sum_congr rfl fun w hw => by simp [extend, hu, hw]
+  rw [← hf]
+  exact hg (fun x => f x) (Finset.mem_univ _)
 
 private lemma exists_unfriendly_finset {V : Type} [DecidableEq V] (G : SimpleGraph V)
     [DecidableRel G.Adj] (N : V → Finset V) (hN : ∀ v w, w ∈ N v ↔ G.Adj v w) (F : Finset V) :
@@ -145,28 +122,20 @@ private theorem isClosed_unfriendlyAt {V : Type} [DecidableEq V] (N : V → Fins
     IsClosed {f : V → Bool | UnfriendlyAt N f v} := by
   let K : Finset V := insert v (N v)
   let res : (V → Bool) → (↥K → Bool) := fun f x => f x.1
-  have hcont : Continuous res := continuous_pi fun x => continuous_apply x.1
-  let good : Set (↥K → Bool) :=
-    {g | ((N v).attach.filter fun w =>
-            g ⟨w.1, Finset.mem_insert_of_mem w.2⟩ = g ⟨v, Finset.mem_insert_self v (N v)⟩).card ≤
-          ((N v).attach.filter fun w =>
-            g ⟨w.1, Finset.mem_insert_of_mem w.2⟩ ≠ g ⟨v, Finset.mem_insert_self v (N v)⟩).card}
-  have hclosed_good : IsClosed good := isClosed_discrete good
+  let good : Set (↥K → Bool) := {g | UnfriendlyAt N (extend K g) v}
   have heq : {f : V → Bool | UnfriendlyAt N f v} = res ⁻¹' good := by
     ext f
-    change UnfriendlyAt N f v ↔
-      ((N v).attach.filter fun w => f w.1 = f v).card ≤
-        ((N v).attach.filter fun w => f w.1 ≠ f v).card
+    change UnfriendlyAt N f v ↔ UnfriendlyAt N (extend K (res f)) v
+    have hv : v ∈ K := Finset.mem_insert_self _ _
+    have hw (w) (h : w ∈ N v) : w ∈ K := Finset.mem_insert_of_mem h
+    have hfilter (p : Bool → Bool → Prop) [∀ a b, Decidable (p a b)] :
+        ((N v).filter fun w => p (extend K (res f) w) (extend K (res f) v)) =
+          ((N v).filter fun w => p (f w) (f v)) :=
+      filter_congr fun w h => by simp [extend, res, hw w h, hv]
     unfold UnfriendlyAt
-    have card_attach (P : V → Prop) [DecidablePred P] :
-        ((N v).attach.filter fun w => P w.1).card = ((N v).filter P).card := by
-      rw [← Finset.card_map ⟨Subtype.val, Subtype.val_injective⟩]
-      congr 1
-      ext x
-      simp [and_comm]
-    rw [card_attach (fun w => f w = f v), card_attach (fun w => f w ≠ f v)]
+    rw [hfilter (· = ·), hfilter (· ≠ ·)]
   rw [heq]
-  exact hclosed_good.preimage hcont
+  exact (isClosed_discrete good).preimage (continuous_pi fun x => continuous_apply x.1)
 
 end OMA.UnfriendlyProof
 

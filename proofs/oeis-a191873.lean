@@ -1,7 +1,8 @@
 import OMAStatements.S_oeis_a191873
 import Mathlib.Combinatorics.Hall.Basic
 import Mathlib.Data.Nat.Find
-import Mathlib.Tactic
+import Mathlib.Algebra.Group.Fin.Basic
+import Mathlib.Tactic.ByContra
 
 /-!
 Alekseyev's A191873 conjecture equates the zero-diagonal and unrestricted
@@ -9,7 +10,8 @@ Zarankiewicz maxima and relates them to the first forcing weight.
 Source: https://oeis.org/A191873
 Related sequences: https://oeis.org/A072567 and https://oeis.org/A001197
 Official statement credit: @LDJAI
-Proof credit: @grp06
+Original proof credit: @grp06
+Previous shortened proof: @MMexicann
 -/
 
 open OMA.S_oeis_a191873
@@ -79,74 +81,46 @@ private theorem emptyDiagonal {n : ℕ} {A : Board n} (hA : rectangleFree A)
     have hm : (i, f i) ∈ A := (memB i i).1 hi
     exact hz i hm
 
-/-- The successor in a cyclic row or column index. -/
-private def next {n : ℕ} (i : Fin n) : Fin n :=
-  if h : i.val + 1 < n then ⟨i.val + 1, h⟩ else ⟨0, i.pos⟩
-
-private theorem next_val {n : ℕ} (i : Fin n) :
-    (next i).val = if i.val + 1 < n then i.val + 1 else 0 := by
-  unfold next
-  split <;> simp_all
-
+open Fin.NatCast in
 private theorem cyclic {n : ℕ} (hn : 3 ≤ n) : 2 * n ∈ weights n := by
   classical
-  have hnext (i : Fin n) : (next i).val = i.val + 1 ∨ (next i).val = 0 ∧ i.val + 1 = n := by
-    have := i.isLt
-    rw [next_val]
-    split_ifs <;> omega
-  have neNext (i : Fin n) : next i ≠ i := by
+  have : NeZero n := ⟨by omega⟩
+  have one_ne : (1 : Fin n) ≠ 0 := by
     intro h
-    have hi := hnext i
-    rw [h] at hi
-    omega
-  have injNext : Function.Injective (next : Fin n → Fin n) := by
-    intro i k h
-    have hi := hnext i
-    have hk := hnext k
-    have hb := (next k).isLt
-    rw [h] at hi
-    apply Fin.ext
-    omega
-  have noTwoCycle (i : Fin n) : next (next i) ≠ i := by
+    simpa [Fin.coe_ofNat_eq_mod, Nat.mod_eq_of_lt (show 1 < n by omega)] using congrArg Fin.val h
+  have two_ne : (2 : Fin n) ≠ 0 := by
     intro h
-    have hi := hnext i
-    have hh := hnext (next i)
-    rw [h] at hh
-    omega
-  let D : Fin n × Bool → Fin n × Fin n :=
-    fun (i, b) => (i, if b then next i else i)
+    simpa [Fin.coe_ofNat_eq_mod, Nat.mod_eq_of_lt (show 2 < n by omega)] using congrArg Fin.val h
+  have fixed (i : Fin n) : i + 1 ≠ i := fun h =>
+    one_ne (add_left_cancel (h.trans (add_zero i).symm))
+  have cycle (i : Fin n) : i + 1 + 1 ≠ i := by
+    intro h
+    rw [add_assoc, one_add_one_eq_two] at h
+    exact two_ne (add_left_cancel (h.trans (add_zero i).symm))
+  let D : Fin n × Bool → Fin n × Fin n := fun (i, b) => (i, if b then i + 1 else i)
   have hD : Function.Injective D := by
     rintro ⟨i, b⟩ ⟨k, c⟩ h
-    have hik : i = k := congrArg Prod.fst h
-    subst k
-    have hc := congrArg Prod.snd h
-    change (if b then next i else i) = (if c then next i else i) at hc
-    cases b <;> cases c <;> simp [neNext i, Ne.symm (neNext i)] at hc ⊢
+    simp only [D, Prod.mk.injEq] at h
+    obtain ⟨rfl, h⟩ := h
+    cases b <;> cases c <;> simp_all [Ne.symm (fixed i)]
   let A : Board n := Finset.univ.map ⟨D, hD⟩
-  have cols {i j : Fin n} (h : (i, j) ∈ A) : j = i ∨ j = next i := by
+  have cols {i j : Fin n} (h : (i, j) ∈ A) : j = i ∨ j = i + 1 := by
     obtain ⟨⟨k, b⟩, _, heq⟩ := Finset.mem_map.mp h
-    have hik : k = i := congrArg Prod.fst heq
-    subst k
-    have hj := congrArg Prod.snd heq
-    change (if b then next i else i) = j at hj
-    cases b
-    · exact Or.inl hj.symm
-    · exact Or.inr hj.symm
+    change D (k, b) = (i, j) at heq
+    simp only [D, Prod.mk.injEq] at heq
+    obtain ⟨rfl, h⟩ := heq
+    cases b <;> simp_all
   have overlap {i k : Fin n} (hik : i ≠ k) {j : Fin n}
-      (hj : j = i ∨ j = next i) (hk : j = k ∨ j = next k) :
-      (j = i ∧ i = next k) ∨ (j = k ∧ k = next i) := by
-    rcases hj with h | h <;> rcases hk with h' | h'
-    · exact (hik (h.symm.trans h')).elim
-    · exact Or.inl ⟨h, h.symm.trans h'⟩
-    · exact Or.inr ⟨h', h'.symm.trans h⟩
-    · exact (hik (injNext (h.symm.trans h'))).elim
-  refine ⟨A, ?_, ?_⟩
-  · intro i k j l hik hjl hij hil hkj hkl
-    rcases overlap hik (cols hij) (cols hkj) with ⟨he, hj⟩ | ⟨he, hj⟩ <;>
-      rcases overlap hik (cols hil) (cols hkl) with ⟨hle, hl⟩ | ⟨hle, hl⟩ <;>
-      subst j <;> subst l <;>
-      first | exact hjl rfl | exact noTwoCycle i (by grind)
-  · simp [A, Fintype.card_prod, Fintype.card_bool, Nat.mul_comm]
+      (hj : j = i ∨ j = i + 1) (hk : j = k ∨ j = k + 1) :
+      (j = i ∧ i = k + 1) ∨ (j = k ∧ k = i + 1) := by
+    have cancel : i + 1 ≠ k + 1 := fun h => hik (add_right_cancel h)
+    grind
+  refine ⟨A, ?_, by simp [A, Fintype.card_prod, Fintype.card_bool, Nat.mul_comm]⟩
+  intro i k j l hik hjl hij hil hkj hkl
+  have ht := cycle i
+  have hj := overlap hik (cols hij) (cols hkj)
+  have hl := overlap hik (cols hil) (cols hkl)
+  grind
 
 private theorem fullRowBound {n : ℕ} {A : Board n} (hA : rectangleFree A)
     {r : Fin n} (hr : ∀ j, (r, j) ∈ A) : A.card ≤ 2 * n - 1 := by

@@ -2,29 +2,22 @@ import OMAStatements.S_oeis_a177178
 
 open OMA.S_oeis_a177178 PowerSeries Finset
 
-noncomputable def A : ℤ⟦X⟧ := mk a
-noncomputable def T : ℤ⟦X⟧ := mk fun n => n+1
+def A := mk a
+def T : ℤ⟦X⟧ := mk fun n => n+1
+noncomputable def B := 1 - X - 2*X*(1-X)*A
+noncomputable def G : ℤ⟦X⟧ := 1 - 6*X - 19*X^2 + 48*X^3 - 28*X^4
 
-lemma hA : A = 1 + C 7*X + X*(A*A) + X^2*T := by
-  ext (_|_|n) <;> simp [-eq_intCast, A, a, T, coeff_X_pow_mul', coeff_mul _ (mk a), Nat.sum_antidiagonal_eq_sum_range_succ_mk, sum_range, sum_add_distrib]
+lemma q : A = 1 + 7*X + X*(A*A) + X^2*T := by
+  ext (_|_|n) <;> simp [← map_ofNat C, -eq_intCast, A, a, T, coeff_X_pow_mul', coeff_mul _ (mk a), Nat.sum_antidiagonal_eq_sum_range_succ_mk, sum_add_distrib, sum_range]
   ring
 
-lemma hT : T - C 2*(X*T) + X^2*T = 1 := by
-  ext (_|_|n) <;> simp [-eq_intCast, T, coeff_X_pow_mul', coeff_one]
-  ring
-
-lemma hB : (1-X-C 2*X*(1-X)*A)^2 = 1-C 6*X-C 19*X^2+C 48*X^3-C 28*X^4 := by
-  linear_combination (norm := (simp only [map_ofNat]; ring1)) -4*X*(1-X)^2*hA - 4*X^3*hT
-
-lemma hO : C 4 * ((X - C 7*X^2 - C 13*X^3 + C 67*X^4 - C 76*X^5 + C 28*X^6) * d⁄dX ℤ A + (1 - C 5*X + C 9*X^2 - C 5*X^3 + C 4*X^4) * A - (1 + C 11*X - C 36*X^2 + C 40*X^3 - C 14*X^4)) = 0 := by
-  have h := congrArg (d⁄dX ℤ) hB
-  simp [-eq_intCast, Derivation.leibniz] at h
-  linear_combination (norm := (simp only [map_ofNat]; ring1)) 2*(-1 - 2*(1-2*X)*A - 2*X*(1-X)*d⁄dX ℤ A)*hB - (1 - X - 2*X*(1-X)*A)*h
+lemma t : T = 1 + 2*(X*T) - X^2*T := by
+  ext (_|_|n) <;> simp [← map_ofNat C, -eq_intCast, T, coeff_X_pow_mul']; ring
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a177178.main := by
-  rintro (_|_|_|_|_|_|m) h
-  any_goals omega
+  intro n hn
+  obtain ⟨_|m, rfl⟩ := Nat.exists_eq_add_of_le' hn
   · decide +kernel
-  have := congrArg (coeff (m+6)) hO
-  simp [-eq_intCast, add_mul, sub_mul, mul_assoc, coeff_X_pow_mul', coeff_derivative, A] at this ⊢
+  have h := congrArg (coeff (m+6)) (show 2*G*d⁄dX ℤ B = d⁄dX ℤ G * B by rw [← show B*B = G by rw [B, G]; linear_combination -4*X*(1-X)^2*q - 4*X^3*t]; simp; ring)
+  simp [← map_ofNat C, A, B, G, add_mul, sub_mul, mul_assoc, coeff_X_pow_mul', coeff_derivative, coeff_X, -eq_intCast] at h ⊢
   linarith

@@ -1,11 +1,8 @@
 import FormalConjectures.ErdosProblems.«23»
 
-/-! A compact version of the published neighborhood-cut proof. Two monochromatic
-edges must both avoid a vertex and two of its neighbors, so their unordered
-endpoints lie in the same pair. If no vertex has two neighbors, orient each
-matching edge from its smaller endpoint to its larger one. -/
+-- Shorter proof: @prajwalhendre (Prajwal Hendre)
 
-open SimpleGraph
+open SimpleGraph Finset
 
 theorem OMA.solution : type_of% @Erdos23.erdos_23.variants.n1 := by
   classical
@@ -20,23 +17,18 @@ theorem OMA.solution : type_of% @Erdos23.erdos_23.variants.n1 := by
           s(x,y) = s(z,w) := by decide +kernel
       have off (p q) (h : G.Adj p q) (i : G.Adj v p ↔ G.Adj v q) :
           p ∉ ({v,a,b} : Finset _) ∧ q ∉ ({v,a,b} : Finset _) := by
-        have n : ¬ G.Adj v p := fun j => hg _ (is3Clique_triple_iff.mpr ⟨j,i.mp j,h⟩)
-        have := h.symm
-        simp
-        grind
+        have : ¬ G.Adj v p := fun j => hg _ (is3Clique_triple_iff.mpr ⟨j, i.mp j, h⟩)
+        simp; grind [h.symm]
       have := off x y hxy hx
       have := off z w hzw hz
       apply D v a b x y z w ha.ne hb.ne hab hxy.ne hzw.ne
-      simp only [Finset.insert_subset_iff, Finset.singleton_subset_iff, Finset.mem_compl]
+      simp only [insert_subset_iff, singleton_subset_iff, mem_compl]
       grind
-    · refine ⟨fun x => ∃ y, G.Adj x y ∧ x < y, fun x y a b h i _ _ => ?_⟩
-      have := h.ne
-      have := h.symm
-      grind
-  refine ⟨G ⊓ (⊤ : SimpleGraph Prop).comap c, inf_le_left, ?_, ?_⟩
-  · simpa using (Coloring.mk c (fun h => h.2) :
-      (G ⊓ (⊤ : SimpleGraph Prop).comap c).Coloring Prop).colorable
-  · apply Finset.card_le_one.mpr
-    rintro ⟨x,y⟩ h ⟨a,b⟩ i
-    simp at h i
-    exact hc x y a b h.1 (by grind) i.1 (by grind)
+    · refine ⟨fun x => ∃ y, G.Adj x y ∧ x < y, fun _ _ _ _ h _ _ _ => ?_⟩
+      grind [h.ne, h.symm]
+  let H := G ⊓ (⊤ : SimpleGraph Prop).comap c
+  refine ⟨H, inf_le_left, by simpa using (Coloring.mk (G := H) c fun h => h.2).colorable, ?_⟩
+  apply card_le_one.mpr
+  rintro ⟨x,y⟩ h ⟨a,b⟩ i
+  simp [H] at h i
+  exact hc x y a b h.1 (by grind) i.1 (by grind)
