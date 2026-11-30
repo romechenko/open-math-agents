@@ -1,4 +1,6 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_R1_H1_R2_H3_R1
+-- Erdos1052.erdos_1052.R1.H2.R1.H2.R1.H1.R1.H1.R1.H2.R1.H1.R2.H3.R1.H2: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 /-! A unitary perfect balance in H3 has a further simple prime below 50000.
 
@@ -575,8 +577,6 @@ theorem edge {N P : Finset ℕ} (F : Forest N P) (p : ℕ) (pm : p∈P)
 
 def front : Finset ℕ := {3,7,31,127,8191,131071,524287}
 
-theorem front_one : ∀ p∈front, 1≤beta p := by decide +kernel
-
 /-- The permitted simple factors beyond the nine mandatory weights contribute
 at most 25.322 parts per million on the seven fixed Mersenne fronts. -/
 theorem front_bound : (∏p∈front,beta p) ≤
@@ -713,15 +713,6 @@ theorem product_from_sum {ι : Type*} [DecidableEq ι] (U : Finset ι) (x : ι �
   have pos : 0 ≤ ∏u∈U,(1+x u) := Finset.prod_nonneg fun u hu => by linarith [nn u hu]
   rw [le_div_iff₀ (by linarith)]
   nlinarith [mul_le_mul_of_nonneg_right (by linarith : 1-D≤1-∑u∈U,x u) pos]
-
-/-- An additive bound on the excess of the actual leaf weights gives a direct product bound. -/
-theorem nleaf_additive {N P : Finset ℕ} {β : ℕ → ℚ} {D : ℚ} (lt1 : D<1)
-    (one : ∀q∈P,1≤β q) (mass : ∀L : Finset ℕ, L⊆P → (∀q∈L, KernelLeaf N q) →
-      ∑q∈L,(β q-1) ≤ D) : KernelBound N P β (1/(1-D)) := by
-  intro L sub leaf
-  have h := product_from_sum L (fun q => β q-1)
-    (fun q hq => by linarith [one q (sub hq)]) lt1 (mass L sub leaf)
-  simpa only [add_sub_cancel] using h
 
 /-- Group the original weights by odd part. A caller may provide a different product
 estimate on every fiber or restrict it to the actual simple primes in P. -/
@@ -1081,14 +1072,6 @@ theorem mersenne_front31 {P : Finset ℕ} {β : ℕ → ℚ} (pr : ∀q∈P,q.Pr
   exact mul_le_mul front tail (Finset.prod_nonneg fun q hq => (bounds q (sub (mem q hq).1)).1)
     (Finset.prod_nonneg fun q hq => (ones q hq).trans' zero_le_one)
 
-/-- The explicit evaluation shortens numerical applications. -/
-theorem mersenne_front_value (β : ℕ → ℚ) :
-    (∏q∈mersenneFront, β q) = β 3*β 7*β 31*β 127*β 8191*β 131071*β 524287 := by
-  rw [mersenneFront]
-  rw [Finset.prod_insert (by decide),Finset.prod_insert (by decide),Finset.prod_insert (by decide),
-    Finset.prod_insert (by decide),Finset.prod_insert (by decide),Finset.prod_insert (by decide),Finset.prod_singleton]
-  ring
-
 end OMA.WeightedLeaf128
 
 /- H3 specialization of the weighted leaf bound for a unitary perfect n. -/
@@ -1096,40 +1079,6 @@ namespace OMA.WeightedLeaf128
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H2_R1_H1_R1_H1_R1.Erdos1052C7
 
 def simplePrimes (n : ℕ) (N : Finset ℕ) := (n.primeFactors.erase 2).filter fun q => q∉N
-
-/-- Direct specialization to the actual repeated-prime support. The three numerical
-improvements are independent: dyadic index 128, kernel ratio, and weighted leaves. -/
-theorem actual_bound {n : ℕ} {N : Finset ℕ} {β : ℕ → ℚ} {C : ℚ}
-    (h : Erdos1052.IsUnitaryPerfect n) (hS : ∀q : ℕ, q∈N ↔ q.Prime ∧ q≠2 ∧ q^2∣n)
-    (pr : ∀z∈N,z.Prime ∧ 128≤z ∧ N.card+3≤z) (floor : ∀z∈N,25000≤z)
-    (thin : ∏z∈N,(1+5/(z:ℚ)) ≤ 5001/5000) (ha : 128≤padicValNat 2 n)
-    (bounds : ∀q∈simplePrimes n N, 1+1/(q:ℚ) ≤ β q ∧ β q ≤ ((q:ℚ)+1)/((q:ℚ)-1))
-    (edge : EdgeBound N (simplePrimes n N) β) (ones : ∀q∈mersenneFront,1≤β q)
-    (C0 : 0≤C) (small : C*(25000/24999)^2/25000<1)
-    (fiber : FiberBound N (simplePrimes n N) β (fun u => C/((u:ℚ)-1))) :
-    2 ≤ (1+1/(2:ℚ)^128)*(1+1/625000000)*
-      (((∏q∈mersenneFront,β q)*((2:ℚ)^31/(2^31-4)))*(1/(1-C*(25000/24999)^2/25000))) := by
-  have two : 2∣n := dvd_of_one_le_padicValNat (by omega : 1≤padicValNat 2 n)
-  obtain ⟨K,K',P,hP,hK,_,ratio,bal,mem⟩ := setup7 h hS two
-  have same : P=simplePrimes n N := by
-    ext p
-    rw [mem]
-    constructor
-    · rintro ⟨pp,p2,pn,pN⟩
-      exact Finset.mem_filter.mpr ⟨Finset.mem_erase.mpr ⟨p2,Nat.mem_primeFactors.mpr ⟨pp,pn,h.2.ne'⟩⟩,pN⟩
-    · intro hp
-      obtain ⟨pe,pN⟩ := Finset.mem_filter.mp hp
-      obtain ⟨p2,pm⟩ := Finset.mem_erase.mp pe
-      obtain ⟨pp,pn,_⟩ := Nat.mem_primeFactors.mp pm
-      exact ⟨pp,p2,pn,pN⟩
-  subst P
-  have positive : ∀p∈simplePrimes n N, 0≤β p := fun p hp =>
-    (by positivity : (0:ℚ)≤1+1/(p:ℚ)).trans (bounds p hp).1
-  have leaf := nleaf_25000 (fun z hz => ⟨(pr z hz).1,floor z hz⟩) thin positive C0 small fiber
-  have mers := mersenne_front31 (fun p hp => (hP p hp).1)
-    (fun q hq => ⟨positive q hq,(bounds q hq).2⟩) ones
-  exact masterU hP pr hK bal bounds edge leaf mers ha (ratio.trans (ratio_25000 (Z:=N) Finset.Subset.rfl floor thin))
-
 
 /-- The nine actual simple primes determine the numerical comparison for the no-small case. -/
 def requiredSimple : Finset ℕ := {3,5,7,19,31,223,607,3967,8191}
@@ -1185,17 +1134,6 @@ theorem no_small_absurd {m K K' : ℕ} {N P : Finset ℕ} (F : Forest N P)
     (fun q hq => ⟨pos q hq,(combined_bounds F q hq).2⟩) combined_front_one
   have lower := masterU F.prime hN hK E (combined_bounds F) (weighted_edges F)
     leaves mers hm (ratio.trans (ratio_25000 (Z:=N) Finset.Subset.rfl F.nfloor thin))
-  have upper := closing_margin (x:=∏p∈mersenneFront,combined p) combined_front_bound
-  exact (by norm_num : ¬(2:ℚ)≤1999999723/1000000000) (lower.trans upper)
-
-/-- Direct companion to no_small_absurd for the canonical simple-prime set of n. -/
-theorem actual_forest_absurd {n : ℕ} {N : Finset ℕ} (h : Erdos1052.IsUnitaryPerfect n)
-    (hS : ∀p : ℕ,p∈N ↔ p.Prime ∧ p≠2 ∧ p^2∣n)
-    (hN : ∀z∈N,z.Prime ∧ 128≤z ∧ N.card+3≤z)
-    (thin : ∏z∈N,(1+5/(z:ℚ)) ≤ 5001/5000) (hm : 128≤padicValNat 2 n)
-    (F : Forest N (simplePrimes n N)) : False := by
-  have lower := actual_bound h hS hN F.nfloor thin hm (combined_bounds F) (weighted_edges F)
-    combined_front_one (by norm_num : (0:ℚ)≤251/200) (by norm_num) (combined_fiber F)
   have upper := closing_margin (x:=∏p∈mersenneFront,combined p) combined_front_bound
   exact (by norm_num : ¬(2:ℚ)≤1999999723/1000000000) (lower.trans upper)
 

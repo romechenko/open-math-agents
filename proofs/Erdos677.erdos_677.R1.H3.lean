@@ -1,5 +1,7 @@
 import OMAReductions.R_Erdos677_erdos_677_R1
 import Mathlib
+-- Erdos677.erdos_677.R1.H3: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 -- Step Erdos677.erdos_677.R1.H3: hypothesis H3 of reduction Erdos677.erdos_677.R1 (windows of length 4).
 -- Credit: @phase-shift-lab
@@ -20,30 +22,6 @@ window pair (2..5, 3..6), whose gap is 1.
 namespace OMA677K4
 
 /- ### Lengths 1 and 2 -/
-
-lemma lcmInterval_one (n : ℕ) : Finset.lcmInterval n 1 = n + 1 := by
-  have hs : Finset.Ioc n (n + 1) = {n + 1} := by
-    ext x; simp only [Finset.mem_Ioc, Finset.mem_singleton]; omega
-  simp only [Finset.lcmInterval, hs, Finset.lcm_singleton, id, normalize_eq]
-
-lemma lcmInterval_two (n : ℕ) : Finset.lcmInterval n 2 = (n + 1) * (n + 2) := by
-  have hs : Finset.Ioc n (n + 2) = {n + 1, n + 2} := by
-    ext x; simp only [Finset.mem_Ioc, Finset.mem_insert, Finset.mem_singleton]; omega
-  simp only [Finset.lcmInterval, hs, Finset.lcm_insert, Finset.lcm_singleton, id, normalize_eq]
-  exact Nat.Coprime.lcm_eq_mul (by
-    rw [show n + 2 = (n + 1) + 1 by ring]
-    exact Nat.coprime_self_add_right.2 (Nat.coprime_one_right _))
-
-lemma small_k (m n k : ℕ) (hk : 0 < k) (hk2 : k ≤ 2) (hm : m ≥ n + k) :
-    Finset.lcmInterval m k ≠ Finset.lcmInterval n k := by
-  interval_cases k
-  · rw [lcmInterval_one, lcmInterval_one]; omega
-  · rw [lcmInterval_two, lcmInterval_two]
-    intro h
-    have : (n + 1) * (n + 2) < (m + 1) * (m + 2) := Nat.mul_lt_mul'' (by omega) (by omega)
-    omega
-
-/- ### Powers of `2 + √3` in `ℤ√3` -/
 
 lemma norm_α_pow (r : ℕ) : ((⟨2, 1⟩ : ℤ√3) ^ r).norm = 1 := by
   induction r with

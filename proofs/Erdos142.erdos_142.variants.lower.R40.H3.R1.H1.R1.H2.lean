@@ -1,5 +1,6 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R40_H3_R1_H1_R1
 import Mathlib
+open Real Filter
 
 /-!
 # Summability of exp(-c (log log 2^(j+2))^(1+η))
@@ -17,46 +18,46 @@ namespace OMASummTwo142
 /-- exp(-c (log log 2^(j+2))^(1+η)) is summable: for large j it is at most j^(-2). -/
 theorem summ2 (c η : ℝ) (hc : 0 < c) (hη : 0 < η) :
     Summable (fun j : ℕ =>
-      Real.exp (-c * Real.log (Real.log ((2 : ℝ) ^ (j + 2))) ^ (1 + η))) := by
+      exp (-c * log (log ((2 : ℝ) ^ (j + 2))) ^ (1 + η))) := by
   have hs : Summable (fun j : ℕ => (j : ℝ) ^ (-2 : ℝ)) :=
-    Real.summable_nat_rpow.mpr (by norm_num)
-  have hlogm : Filter.Tendsto (fun m : ℕ => Real.log (m : ℝ) / 2) Filter.atTop Filter.atTop :=
-    (Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).atTop_div_const (by norm_num)
-  have hev : ∀ᶠ m : ℕ in Filter.atTop, 4 / c ≤ (Real.log (m : ℝ) / 2) ^ η :=
+    summable_nat_rpow.mpr (by norm_num)
+  have hlogm : Filter.Tendsto (fun m : ℕ => log (m : ℝ) / 2) atTop atTop :=
+    (tendsto_log_atTop.comp tendsto_natCast_atTop_atTop).atTop_div_const (by norm_num)
+  have hev : ∀ᶠ m : ℕ in atTop, 4 / c ≤ (log (m : ℝ) / 2) ^ η :=
     ((tendsto_rpow_atTop hη).comp hlogm).eventually_ge_atTop _
   apply Summable.of_norm_bounded_eventually_nat hs
-  filter_upwards [hev, Filter.eventually_ge_atTop 4] with m hm hm4
+  filter_upwards [hev, eventually_ge_atTop 4] with m hm hm4
   have hmpos : (0 : ℝ) < m := by exact_mod_cast (by omega : 0 < m)
   have hm4' : (4 : ℝ) ≤ m := by exact_mod_cast hm4
-  have hl2 : (1 : ℝ) / 2 ≤ Real.log 2 := by
-    have h := Real.log_two_gt_d9
+  have hl2 : (1 : ℝ) / 2 ≤ log 2 := by
+    have h := log_two_gt_d9
     linarith
-  have h4log : Real.log 4 = 2 * Real.log 2 := by
-    rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.log_pow]
+  have h4log : log 4 = 2 * log 2 := by
+    rw [show (4 : ℝ) = 2 ^ 2 by norm_num, log_pow]
     norm_num
-  have hlogm4 : 2 * Real.log 2 ≤ Real.log (m : ℝ) := by
+  have hlogm4 : 2 * log 2 ≤ log (m : ℝ) := by
     rw [← h4log]
-    exact Real.log_le_log (by norm_num) hm4'
+    exact log_le_log (by norm_num) hm4'
   have hcast : ((m + 2 : ℕ) : ℝ) = (m : ℝ) + 2 := by push_cast; ring
-  have hL1 : Real.log (m : ℝ) - Real.log 2 ≤ Real.log (((m + 2 : ℕ) : ℝ) * Real.log 2) := by
-    rw [← Real.log_div hmpos.ne' (by norm_num)]
-    apply Real.log_le_log (by positivity)
+  have hL1 : log (m : ℝ) - log 2 ≤ log (((m + 2 : ℕ) : ℝ) * log 2) := by
+    rw [← log_div hmpos.ne' (by norm_num)]
+    apply log_le_log (by positivity)
     rw [hcast]
     nlinarith
-  have hLhalf : Real.log (m : ℝ) / 2 ≤ Real.log (((m + 2 : ℕ) : ℝ) * Real.log 2) := by
+  have hLhalf : log (m : ℝ) / 2 ≤ log (((m + 2 : ℕ) : ℝ) * log 2) := by
     linarith
-  have hhalfpos : 0 < Real.log (m : ℝ) / 2 := by linarith
-  have hLpos : 0 < Real.log (((m + 2 : ℕ) : ℝ) * Real.log 2) :=
+  have hhalfpos : 0 < log (m : ℝ) / 2 := by linarith
+  have hLpos : 0 < log (((m + 2 : ℕ) : ℝ) * log 2) :=
     lt_of_lt_of_le hhalfpos hLhalf
-  have hLη : 4 / c ≤ Real.log (((m + 2 : ℕ) : ℝ) * Real.log 2) ^ η :=
-    hm.trans (Real.rpow_le_rpow hhalfpos.le hLhalf hη.le)
+  have hLη : 4 / c ≤ log (((m + 2 : ℕ) : ℝ) * log 2) ^ η :=
+    hm.trans (rpow_le_rpow hhalfpos.le hLhalf hη.le)
   have h4 : c * (4 / c) = 4 := by field_simp
-  have h1 : 4 ≤ c * Real.log (((m + 2 : ℕ) : ℝ) * Real.log 2) ^ η := by
+  have h1 : 4 ≤ c * log (((m + 2 : ℕ) : ℝ) * log 2) ^ η := by
     have h := mul_le_mul_of_nonneg_left hLη hc.le
     rwa [h4] at h
-  rw [Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), Real.rpow_def_of_pos hmpos, Real.log_pow]
-  apply Real.exp_le_exp.mpr
-  rw [Real.rpow_add hLpos, Real.rpow_one]
+  rw [norm_eq_abs, abs_of_pos (exp_pos _), rpow_def_of_pos hmpos, log_pow]
+  apply exp_le_exp.mpr
+  rw [rpow_add hLpos, rpow_one]
   nlinarith [mul_le_mul_of_nonneg_left h1 hLpos.le]
 
 end OMASummTwo142
